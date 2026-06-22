@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#050c10">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="XrayScannerSPO">
+<meta name="application-name" content="XrayScannerSPO">
+<meta name="description" content="Simulasi X-Ray Scanner AVSEC Bandara Supadio – Aviation Security Training Game">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="icon-512.png">
+<title>XrayScannerSPO – AVSEC Challenge</title>
+<style>
+  :root {
+    --bg: #050c10;
+    --panel: #081318;
+    --border: #0d2a35;
+    --xray-dark: #060e14;
+    --xray-bg: #091520;
+    --phosphor: #00e5ff;
+    --phosphor-dim: #0099bb;
+    --phosphor-glow: rgba(0,229,255,0.15);
+    --amber: #ffaa00;
+    --amber-dim: #cc8800;
+    --danger: #ff2244;
+    --danger-dim: #991122;
+    --safe: #00ff88;
+    --safe-dim: #009944;
+    --text: #cce8f0;
+    --text-dim: #557788;
+    --font-mono: 'Courier New', monospace;
+    --font-ui: 'Segoe UI', system-ui, sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    min-height: 100vh;
+    overflow-x: hidden;
+    user-select: none;
+  }
+
+  /* ─── SCANLINE OVERLAY ─── */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.04) 2px, rgba(0,0,0,0.04) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* ─── SCREENS ─── */
+  .screen { display: none; flex-direction: column; min-height: 100vh; padding: 0; }
+  .screen.active { display: flex; }
+
+  /* ═══════════ SPLASH SCREEN ═══════════ */
+  #screen-splash {
+    align-items: center;
+    justify-content: center;
+    background: radial-gradient(ellipse at center, #0a1e28 0%, #050c10 70%);
+    text-align: center;
+    padding: 24px;
+    gap: 0;
+  }
+
+  .splash-badge {
+    display: inline-block;
+    border: 1px solid var(--phosphor-dim);
+    color: var(--phosphor-dim);
+    font-family: var(--font-mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    padding: 4px 12px;
+    margin-bottom: 20px;
+    text-transform: uppercase;
+  }
+
+  .splash-title {
+    font-family: var(--font-mono);
+    font-size: clamp(26px, 7vw, 42px);
+    font-weight: 700;
+    color: var(--phosphor);
+    text-shadow: 0 0 20px var(--phosphor), 0 0 60px rgba(0,229,255,0.3);
+    line-height: 1.1;
+    letter-spacing: -1px;
+    margin-bottom: 6px;
+  }
+
+  .splash-sub {
+    font-family: var(--font-mono);
+    font-size: clamp(11px, 3vw, 14px);
+    color: var(--phosphor-dim);
+    letter-spacing: 4px;
+    margin-bottom: 36px;
+  }
+
+  /* X-Ray animation on splash */
+  .xray-demo {
+    width: min(320px, 90vw);
+    height: 140px;
+    background: var(--xray-bg);
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    margin: 0 auto 36px;
+    position: relative;
+    overflow: hidden;
+  }
+  .xray-demo::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: linear-gradient(105deg,
+      transparent 20%, rgba(0,80,120,0.4) 35%,
+      rgba(0,150,200,0.15) 50%, rgba(0,80,120,0.4) 65%, transparent 80%);
+    animation: scan 2.5s ease-in-out infinite;
+  }
+  @keyframes scan {
+    0%,100% { transform: translateX(-100%); }
+    50% { transform: translateX(100%); }
+  }
+  .demo-item {
+    position: absolute;
+    border-radius: 50%;
+    filter: blur(0.5px);
+  }
+
+  .level-select { display: flex; flex-direction: column; gap: 12px; width: min(320px, 90vw); margin-bottom: 28px; }
+
+  .btn-level {
+    background: transparent;
+    border: 1px solid;
+    border-radius: 3px;
+    padding: 14px 20px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 2px;
+    cursor: pointer;
+    text-align: left;
+    transition: background 0.15s, box-shadow 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-level::before {
+    content: '';
+    position: absolute; inset: 0;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+  .btn-level:active::before { opacity: 1; }
+
+  .btn-level.easy { border-color: var(--safe); color: var(--safe); }
+  .btn-level.easy:hover, .btn-level.easy:active { background: rgba(0,255,136,0.08); box-shadow: 0 0 12px rgba(0,255,136,0.2); }
+
+  .btn-level.medium { border-color: var(--amber); color: var(--amber); }
+  .btn-level.medium:hover, .btn-level.medium:active { background: rgba(255,170,0,0.08); box-shadow: 0 0 12px rgba(255,170,0,0.2); }
+
+  .btn-level.hard { border-color: var(--danger); color: var(--danger); }
+  .btn-level.hard:hover, .btn-level.hard:active { background: rgba(255,34,68,0.08); box-shadow: 0 0 12px rgba(255,34,68,0.2); }
+
+  .btn-level .level-name { font-size: 15px; font-weight: bold; display: block; }
+  .btn-level .level-desc { font-size: 10px; opacity: 0.7; margin-top: 3px; display: block; letter-spacing: 1px; }
+
+  .splash-note {
+    font-size: 11px;
+    color: var(--text-dim);
+    max-width: 300px;
+    line-height: 1.6;
+  }
+
+  /* ═══════════ GAME SCREEN ═══════════ */
+  #screen-game {
+    flex-direction: column;
+  }
+
+  /* Header bar */
+  .game-header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 10px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+  }
+
+  .header-title {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    color: var(--phosphor);
+    letter-spacing: 2px;
+    flex: 1;
+  }
+
+  .header-score {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    color: var(--amber);
+    font-weight: bold;
+    text-shadow: 0 0 8px var(--amber-dim);
+  }
+
+  /* Timer */
+  .timer-bar-wrap {
+    background: var(--panel);
+    padding: 6px 14px 8px;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .timer-info {
+    display: flex;
+    justify-content: space-between;
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    margin-bottom: 4px;
+    letter-spacing: 1px;
+  }
+
+  .timer-digit {
+    font-size: 14px;
+    font-weight: bold;
+    color: var(--phosphor);
+    text-shadow: 0 0 8px var(--phosphor);
+    transition: color 0.3s;
+  }
+  .timer-digit.warn { color: var(--amber); text-shadow: 0 0 8px var(--amber); }
+  .timer-digit.danger { color: var(--danger); text-shadow: 0 0 8px var(--danger); animation: pulse 0.5s ease-in-out infinite alternate; }
+
+  @keyframes pulse { from { opacity: 1; } to { opacity: 0.5; } }
+
+  .timer-bar-bg {
+    height: 4px;
+    background: var(--border);
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .timer-bar-fill {
+    height: 100%;
+    border-radius: 2px;
+    transition: width 1s linear, background 0.3s;
+    background: var(--phosphor);
+    box-shadow: 0 0 6px var(--phosphor);
+  }
+
+  /* Question info */
+  .question-meta {
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    background: var(--xray-dark);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  .q-counter {
+    font-family: var(--font-mono);
+    font-size: 10px;
+    color: var(--text-dim);
+    letter-spacing: 1px;
+  }
+
+  .q-instruction {
+    font-size: 11px;
+    color: var(--phosphor-dim);
+    font-family: var(--font-mono);
+    letter-spacing: 1px;
+    text-align: right;
+    animation: blink 1.5s step-end infinite;
+  }
+  @keyframes blink { 0%,100% { opacity:1; } 50% { opacity:0.4; } }
+
+  /* X-RAY VIEWPORT */
+  .xray-viewport {
+    background: var(--xray-bg);
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+    min-height: 260px;
+    border-bottom: 2px solid var(--border);
+    cursor: crosshair;
+  }
+
+  /* Vignette */
+  .xray-viewport::before {
+    content: '';
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,0.6) 100%);
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* Scan line */
+  .scan-line {
+    position: absolute;
+    left: 0; right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(0,229,255,0.4), transparent);
+    pointer-events: none;
+    z-index: 11;
+    animation: scanline 3s linear infinite;
+  }
+  @keyframes scanline {
+    from { top: 0; opacity: 1; }
+    to { top: 100%; opacity: 0.2; }
+  }
+
+  /* Bag silhouette */
+  .bag-silhouette {
+    position: absolute;
+    inset: 12px;
+    border: 2px solid rgba(0,100,150,0.5);
+    border-radius: 20px 20px 12px 12px;
+    background: rgba(0,40,60,0.3);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .bag-handle {
+    position: absolute;
+    top: -16px; left: 50%; transform: translateX(-50%);
+    width: 60px; height: 18px;
+    border: 2px solid rgba(0,100,150,0.5);
+    border-bottom: none;
+    border-radius: 10px 10px 0 0;
+  }
+
+  /* Items inside the bag */
+  .xray-item {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 26px;
+    border-radius: 8px;
+    transition: transform 0.1s, filter 0.2s;
+    z-index: 5;
+    /* X-Ray look: mix-blend-mode shift */
+    filter: saturate(0.3) brightness(0.8) hue-rotate(180deg) sepia(0.3);
+  }
+
+  .xray-item:hover {
+    filter: saturate(0.6) brightness(1.1) hue-rotate(180deg) sepia(0.2);
+    transform: scale(1.08);
+    z-index: 20;
+  }
+
+  .xray-item.clicked-correct {
+    filter: saturate(1) brightness(1.5) drop-shadow(0 0 10px var(--danger)) !important;
+    animation: itemBurst 0.4s ease-out forwards;
+    pointer-events: none;
+  }
+
+  .xray-item.clicked-wrong {
+    filter: saturate(0.2) brightness(0.6) !important;
+    animation: itemShake 0.3s ease-out;
+  }
+
+  @keyframes itemBurst {
+    0% { transform: scale(1); }
+    40% { transform: scale(1.4); }
+    100% { transform: scale(0.8); opacity: 0.4; }
+  }
+
+  @keyframes itemShake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+
+  .flag-marker {
+    position: absolute;
+    width: 22px; height: 22px;
+    border-radius: 50%;
+    border: 2px solid;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 11px;
+    font-weight: bold;
+    font-family: var(--font-mono);
+    z-index: 30;
+    pointer-events: none;
+    animation: markerIn 0.2s ease-out;
+  }
+  @keyframes markerIn { from { transform: scale(0); } to { transform: scale(1); } }
+  .flag-marker.correct { border-color: var(--danger); color: var(--danger); background: rgba(255,34,68,0.2); }
+  .flag-marker.wrong { border-color: var(--safe); color: var(--safe); background: rgba(0,255,136,0.1); }
+
+  /* Toast feedback */
+  .feedback-toast {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%) scale(0.8);
+    font-family: var(--font-mono);
+    font-size: clamp(16px, 5vw, 24px);
+    font-weight: bold;
+    letter-spacing: 3px;
+    padding: 12px 24px;
+    border-radius: 4px;
+    z-index: 100;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.15s, transform 0.15s;
+    text-align: center;
+    border: 2px solid;
+  }
+  .feedback-toast.show {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  .feedback-toast.correct-toast {
+    color: var(--danger); border-color: var(--danger);
+    background: rgba(255,34,68,0.12);
+    text-shadow: 0 0 10px var(--danger);
+  }
+  .feedback-toast.wrong-toast {
+    color: var(--safe); border-color: var(--safe);
+    background: rgba(0,255,136,0.08);
+    text-shadow: 0 0 10px var(--safe);
+  }
+  .feedback-toast.miss-toast {
+    color: var(--amber); border-color: var(--amber);
+    background: rgba(255,170,0,0.08);
+    text-shadow: 0 0 10px var(--amber);
+  }
+
+  /* Bottom item list */
+  .item-panel {
+    background: var(--panel);
+    border-top: 1px solid var(--border);
+    padding: 10px 14px 14px;
+    flex-shrink: 0;
+  }
+
+  .item-panel-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    margin-bottom: 8px;
+    text-transform: uppercase;
+  }
+
+  .item-log {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    max-height: 80px;
+    overflow-y: auto;
+  }
+
+  .log-chip {
+    font-size: 10px;
+    font-family: var(--font-mono);
+    padding: 3px 8px;
+    border-radius: 2px;
+    border: 1px solid;
+    animation: chipIn 0.2s ease-out;
+  }
+  @keyframes chipIn { from { transform: scale(0.7); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+  .log-chip.found { border-color: var(--danger); color: var(--danger); background: rgba(255,34,68,0.08); }
+  .log-chip.missed { border-color: var(--amber); color: var(--amber); background: rgba(255,170,0,0.08); }
+  .log-chip.false-alarm { border-color: var(--text-dim); color: var(--text-dim); background: rgba(0,0,0,0.2); }
+
+  /* Progress dots */
+  .progress-dots {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
+    padding: 6px 14px;
+    background: var(--xray-dark);
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+  .dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--border);
+    transition: background 0.2s, box-shadow 0.2s;
+  }
+  .dot.done-correct { background: var(--danger); box-shadow: 0 0 4px var(--danger); }
+  .dot.done-miss { background: var(--amber); }
+  .dot.done-safe { background: var(--text-dim); }
+  .dot.current { background: var(--phosphor); box-shadow: 0 0 6px var(--phosphor); animation: dotPulse 1s ease-in-out infinite alternate; }
+  @keyframes dotPulse { from { opacity:1; } to { opacity:0.4; } }
+
+  /* ═══════════ RESULT SCREEN ═══════════ */
+  #screen-result {
+    align-items: center;
+    justify-content: flex-start;
+    padding: 0;
+    background: radial-gradient(ellipse at top, #0a1e28 0%, #050c10 60%);
+    overflow-y: auto;
+  }
+
+  .result-header {
+    width: 100%;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 20px 16px;
+    text-align: center;
+  }
+
+  .result-grade {
+    font-family: var(--font-mono);
+    font-size: clamp(52px, 18vw, 80px);
+    font-weight: 900;
+    line-height: 1;
+    margin-bottom: 4px;
+  }
+
+  .result-label {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    letter-spacing: 4px;
+    margin-bottom: 8px;
+  }
+
+  .result-score-big {
+    font-family: var(--font-mono);
+    font-size: clamp(22px, 6vw, 32px);
+    color: var(--amber);
+    text-shadow: 0 0 12px var(--amber-dim);
+    font-weight: bold;
+  }
+
+  .result-body {
+    width: 100%;
+    max-width: 480px;
+    padding: 20px;
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .stat-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+
+  .stat-box {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 12px;
+    text-align: center;
+  }
+
+  .stat-val {
+    font-family: var(--font-mono);
+    font-size: 26px;
+    font-weight: bold;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .stat-key {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .recap-list {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .recap-list-label {
+    font-family: var(--font-mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    background: var(--xray-dark);
+  }
+
+  .recap-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    border-bottom: 1px solid rgba(13,42,53,0.5);
+    font-size: 12px;
+  }
+  .recap-row:last-child { border-bottom: none; }
+  .recap-emoji { font-size: 18px; filter: none; }
+  .recap-name { flex: 1; font-family: var(--font-mono); font-size: 11px; color: var(--text); }
+  .recap-result { font-family: var(--font-mono); font-size: 10px; letter-spacing: 1px; }
+  .recap-result.r-found { color: var(--danger); }
+  .recap-result.r-miss { color: var(--amber); }
+  .recap-result.r-safe { color: var(--text-dim); }
+  .recap-result.r-false { color: var(--text-dim); }
+
+  .btn-action {
+    display: block;
+    width: 100%;
+    padding: 15px;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    letter-spacing: 3px;
+    cursor: pointer;
+    border-radius: 3px;
+    transition: background 0.15s, box-shadow 0.15s;
+    text-align: center;
+    text-transform: uppercase;
+  }
+  .btn-primary {
+    background: var(--phosphor);
+    color: var(--bg);
+    border: none;
+    font-weight: 900;
+    box-shadow: 0 0 16px rgba(0,229,255,0.3);
+  }
+  .btn-primary:hover, .btn-primary:active { background: #33eeff; box-shadow: 0 0 24px rgba(0,229,255,0.5); }
+  .btn-secondary {
+    background: transparent;
+    color: var(--text-dim);
+    border: 1px solid var(--border);
+  }
+  .btn-secondary:hover, .btn-secondary:active { border-color: var(--text-dim); color: var(--text); }
+
+  /* ─── UTILITY ─── */
+  .hidden { display: none !important; }
+
+  /* ─── ALERT OVERLAY ─── */
+  .alert-overlay {
+    position: fixed; inset: 0;
+    background: rgba(0,0,0,0.85);
+    z-index: 500;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+  }
+  .alert-box {
+    background: var(--panel);
+    border: 1px solid var(--phosphor-dim);
+    border-radius: 4px;
+    padding: 28px 24px;
+    max-width: 320px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 0 40px rgba(0,229,255,0.15);
+  }
+  .alert-title { font-family: var(--font-mono); font-size: 16px; color: var(--phosphor); letter-spacing: 2px; margin-bottom: 10px; }
+  .alert-msg { font-size: 13px; color: var(--text-dim); margin-bottom: 20px; line-height: 1.6; }
+  .alert-actions { display: flex; gap: 10px; }
+  .alert-btn { flex:1; padding: 11px; font-family: var(--font-mono); font-size: 11px; letter-spacing: 2px; cursor: pointer; border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- ═══ SPLASH ═══ -->
+<div id="screen-splash" class="screen active">
+  <div class="splash-badge">AIRPORT SECURITY · BANDARA SUPADIO</div>
+  <div class="splash-title">AVSEC<br>SCANNER</div>
+  <div class="splash-sub">CHALLENGE</div>
+
+  <div class="xray-demo" id="demoBox">
+    <div class="scan-line"></div>
+  </div>
+
+  <div style="font-family:var(--font-mono);font-size:10px;color:var(--text-dim);letter-spacing:2px;margin-bottom:16px;">PILIH LEVEL KESULITAN</div>
+  <div class="level-select">
+    <button class="btn-level easy" onclick="startGame('easy')">
+      <span class="level-name">▶ EASY</span>
+      <span class="level-desc">30 DETIK · 5 SOAL · ITEM JELAS TERLIHAT</span>
+    </button>
+    <button class="btn-level medium" onclick="startGame('medium')">
+      <span class="level-name">▶ MEDIUM</span>
+      <span class="level-desc">25 DETIK · 8 SOAL · LEBIH BANYAK ITEM</span>
+    </button>
+    <button class="btn-level hard" onclick="startGame('hard')">
+      <span class="level-name">▶ HARD</span>
+      <span class="level-desc">18 DETIK · 10 SOAL · ITEM TERSEMBUNYI</span>
+    </button>
+  </div>
+
+  <div class="splash-note">
+    Klik barang yang termasuk <strong style="color:var(--danger)">prohibited item</strong> sebelum waktu habis. Hati-hati dengan barang yang aman!
+  </div>
+</div>
+
+<!-- ═══ GAME ═══ -->
+<div id="screen-game" class="screen">
+  <div class="game-header">
+    <div class="header-title" id="levelBadge">■ EASY MODE</div>
+    <div class="header-score">SKOR: <span id="scoreDisplay">0</span></div>
+  </div>
+
+  <div class="timer-bar-wrap">
+    <div class="timer-info">
+      <span>WAKTU TERSISA</span>
+      <span class="timer-digit" id="timerDigit">30</span>
+    </div>
+    <div class="timer-bar-bg">
+      <div class="timer-bar-fill" id="timerBar" style="width:100%"></div>
+    </div>
+  </div>
+
+  <div class="progress-dots" id="progressDots"></div>
+
+  <div class="question-meta">
+    <span class="q-counter" id="qCounter">SOAL 1 / 5</span>
+    <span class="q-instruction">CARI PROHIBITED ITEM ▶</span>
+  </div>
+
+  <div class="xray-viewport" id="xrayViewport">
+    <div class="scan-line"></div>
+    <div class="bag-silhouette"><div class="bag-handle"></div></div>
+    <div class="feedback-toast" id="feedbackToast"></div>
+  </div>
+
+  <div class="item-panel">
+    <div class="item-panel-label">LOG DETEKSI</div>
+    <div class="item-log" id="itemLog"></div>
+  </div>
+</div>
+
+<!-- ═══ RESULT ═══ -->
+<div id="screen-result" class="screen">
+  <div class="result-header">
+    <div class="result-grade" id="resultGrade">A</div>
+    <div class="result-label" id="resultLabel" style="color:var(--safe)">LULUS — EXCELLENT</div>
+    <div class="result-score-big">SKOR AKHIR: <span id="resultScore">0</span></div>
+  </div>
+
+  <div class="result-body">
+    <div class="stat-grid">
+      <div class="stat-box">
+        <span class="stat-val" id="statDetected" style="color:var(--danger)">0</span>
+        <span class="stat-key">PROHIBITED<br>TERDETEKSI</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val" id="statMissed" style="color:var(--amber)">0</span>
+        <span class="stat-key">PROHIBITED<br>TERLEWAT</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val" id="statFalse" style="color:var(--text-dim)">0</span>
+        <span class="stat-key">FALSE<br>ALARM</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-val" id="statAccuracy" style="color:var(--phosphor)">0%</span>
+        <span class="stat-key">AKURASI<br>DETEKSI</span>
+      </div>
+    </div>
+
+    <div class="recap-list">
+      <div class="recap-list-label">REKAP ITEM PER SOAL</div>
+      <div id="recapRows"></div>
+    </div>
+
+    <button class="btn-action btn-primary" onclick="goSplash()">▶ MAIN LAGI</button>
+    <button class="btn-action btn-secondary" style="margin-top:4px" onclick="goSplash()">↩ KEMBALI KE MENU</button>
+  </div>
+</div>
+
+<!-- Alert overlay -->
+<div class="alert-overlay hidden" id="alertOverlay">
+  <div class="alert-box">
+    <div class="alert-title" id="alertTitle">TIMEOUT!</div>
+    <div class="alert-msg" id="alertMsg">Waktu habis. Barang berbahaya tidak terdeteksi.</div>
+    <div class="alert-actions">
+      <button class="alert-btn" style="background:transparent;border:1px solid var(--border);color:var(--text-dim)" onclick="hideAlert(); nextQuestion()">LANJUT</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// DATA: 200+ ITEM AVSEC
+// ═══════════════════════════════════════════════════════
+const ITEMS = {
+  // ─── PROHIBITED (dangerous) ───
+  prohibited: [
+    // Senjata api & amunisi
+    { id:'p1',  emoji:'🔫', name:'Pistol', category:'Senjata Api' },
+    { id:'p2',  emoji:'🔫', name:'Revolver', category:'Senjata Api' },
+    { id:'p3',  emoji:'🪖', name:'Senapan Laras Panjang', category:'Senjata Api' },
+    { id:'p4',  emoji:'💣', name:'Granat Tangan', category:'Bahan Peledak' },
+    { id:'p5',  emoji:'🧨', name:'Dinamit', category:'Bahan Peledak' },
+    { id:'p6',  emoji:'💥', name:'Bom Molotov', category:'Bahan Peledak' },
+    { id:'p7',  emoji:'🪖', name:'Amunisi Peluru', category:'Senjata Api' },
+    { id:'p8',  emoji:'🎯', name:'Pistol Stun Gun', category:'Senjata Listrik' },
+    { id:'p9',  emoji:'⚡', name:'Taser', category:'Senjata Listrik' },
+    { id:'p10', emoji:'🔫', name:'Pistol Mainan Logam', category:'Replika' },
+    { id:'p11', emoji:'💣', name:'Landmine', category:'Bahan Peledak' },
+    { id:'p12', emoji:'🧨', name:'Bahan Peledak C4', category:'Bahan Peledak' },
+    { id:'p13', emoji:'🔫', name:'Air Soft Gun', category:'Replika' },
+    { id:'p14', emoji:'🎣', name:'Peluru Senapan', category:'Senjata Api' },
+    { id:'p15', emoji:'💣', name:'Bom Asap', category:'Bahan Peledak' },
+
+    // Senjata tajam & tumpul
+    { id:'p16', emoji:'🔪', name:'Pisau Lipat', category:'Senjata Tajam' },
+    { id:'p17', emoji:'🗡️', name:'Pedang', category:'Senjata Tajam' },
+    { id:'p18', emoji:'🪃', name:'Boomerang Logam', category:'Senjata' },
+    { id:'p19', emoji:'⚔️', name:'Bayonet', category:'Senjata Tajam' },
+    { id:'p20', emoji:'🔪', name:'Pisau Dapur Besar', category:'Senjata Tajam' },
+    { id:'p21', emoji:'🔱', name:'Trisula', category:'Senjata Tajam' },
+    { id:'p22', emoji:'🗡️', name:'Keris', category:'Senjata Tajam' },
+    { id:'p23', emoji:'🔪', name:'Pisau Bowie', category:'Senjata Tajam' },
+    { id:'p24', emoji:'🪚', name:'Gergaji Tangan Besar', category:'Senjata Tajam' },
+    { id:'p25', emoji:'⛏️', name:'Kapak Kecil', category:'Senjata Tajam' },
+    { id:'p26', emoji:'🪓', name:'Kapak Besar', category:'Senjata Tajam' },
+    { id:'p27', emoji:'🏹', name:'Panah & Busur', category:'Senjata' },
+    { id:'p28', emoji:'🌀', name:'Bintang Ninja (Shuriken)', category:'Senjata Tajam' },
+    { id:'p29', emoji:'⛏️', name:'Belati', category:'Senjata Tajam' },
+    { id:'p30', emoji:'🔧', name:'Golok', category:'Senjata Tajam' },
+    { id:'p31', emoji:'🪃', name:'Rantai Besi', category:'Senjata' },
+    { id:'p32', emoji:'🏏', name:'Kelelawar Baseball Logam', category:'Senjata' },
+    { id:'p33', emoji:'⚙️', name:'Knuckle Duster', category:'Senjata' },
+    { id:'p34', emoji:'🪝', name:'Flail Rantai', category:'Senjata' },
+    { id:'p35', emoji:'🔫', name:'Crossbow', category:'Senjata' },
+
+    // Bahan berbahaya / cairan
+    { id:'p36', emoji:'🧴', name:'Cairan >100ml (unlabeled)', category:'Cairan Berbahaya' },
+    { id:'p37', emoji:'🫙', name:'Asam Sulfat', category:'Bahan Kimia' },
+    { id:'p38', emoji:'☣️', name:'Bahan Biohazard', category:'Bahan Berbahaya' },
+    { id:'p39', emoji:'☢️', name:'Bahan Radioaktif', category:'Bahan Berbahaya' },
+    { id:'p40', emoji:'🧪', name:'Larutan Asam Klorida', category:'Bahan Kimia' },
+    { id:'p41', emoji:'🧨', name:'Korek Api Kotak Besar (>2)', category:'Bahan Peledak' },
+    { id:'p42', emoji:'⛽', name:'Bensin dalam Botol', category:'Cairan Berbahaya' },
+    { id:'p43', emoji:'🪣', name:'Cairan Pemutih >1L', category:'Bahan Kimia' },
+    { id:'p44', emoji:'🧪', name:'Amonia Cair', category:'Bahan Kimia' },
+    { id:'p45', emoji:'💊', name:'Narkotika Ilegal', category:'Narkoba' },
+    { id:'p46', emoji:'🌿', name:'Ganja', category:'Narkoba' },
+    { id:'p47', emoji:'🧊', name:'Methamphetamine', category:'Narkoba' },
+    { id:'p48', emoji:'🔴', name:'Heroin', category:'Narkoba' },
+    { id:'p49', emoji:'🧴', name:'Gas Pepper Spray >100ml', category:'Senjata Kimia' },
+    { id:'p50', emoji:'🫧', name:'Gas Air Mata', category:'Senjata Kimia' },
+
+    // Lainnya
+    { id:'p51', emoji:'💣', name:'Bom Paku', category:'Bahan Peledak' },
+    { id:'p52', emoji:'🧨', name:'Petasan Besar', category:'Bahan Peledak' },
+    { id:'p53', emoji:'🔐', name:'Senjata Tersembunyi', category:'Senjata' },
+    { id:'p54', emoji:'🪖', name:'Rompi Bom', category:'Bahan Peledak' },
+    { id:'p55', emoji:'⚗️', name:'Bahan Prekursor Bom', category:'Bahan Kimia' },
+    { id:'p56', emoji:'🔫', name:'Pistol Jarum (Dart Gun)', category:'Senjata' },
+    { id:'p57', emoji:'☠️', name:'Sianida', category:'Racun' },
+    { id:'p58', emoji:'💉', name:'Jarum Suntik Mencurigakan', category:'Bahan Berbahaya' },
+    { id:'p59', emoji:'🗝️', name:'Kunci Senjata Api', category:'Senjata Api' },
+    { id:'p60', emoji:'🔩', name:'Alat Rakit Bom', category:'Bahan Peledak' },
+    { id:'p61', emoji:'🗡️', name:'Machete', category:'Senjata Tajam' },
+    { id:'p62', emoji:'🪃', name:'Lasso Logam', category:'Senjata' },
+    { id:'p63', emoji:'🏹', name:'Sumpit Beracun', category:'Senjata' },
+    { id:'p64', emoji:'🔫', name:'Pistol Flare', category:'Senjata Api' },
+    { id:'p65', emoji:'⚡', name:'Kejutan Listrik Tinggi', category:'Senjata Listrik' },
+    { id:'p66', emoji:'🧨', name:'Roket Kembang Api Besar', category:'Bahan Peledak' },
+    { id:'p67', emoji:'💣', name:'Claymore Mine', category:'Bahan Peledak' },
+    { id:'p68', emoji:'🔱', name:'Tombak', category:'Senjata Tajam' },
+    { id:'p69', emoji:'⛏️', name:'Pickaxe', category:'Senjata' },
+    { id:'p70', emoji:'🧪', name:'Bahan Peledak Cair', category:'Bahan Peledak' },
+  ],
+
+  // ─── SAFE (allowed) ───
+  safe: [
+    // Elektronik
+    { id:'s1',  emoji:'💻', name:'Laptop', category:'Elektronik' },
+    { id:'s2',  emoji:'📱', name:'Smartphone', category:'Elektronik' },
+    { id:'s3',  emoji:'📷', name:'Kamera DSLR', category:'Elektronik' },
+    { id:'s4',  emoji:'🎧', name:'Headphone', category:'Elektronik' },
+    { id:'s5',  emoji:'⌚', name:'Smartwatch', category:'Elektronik' },
+    { id:'s6',  emoji:'🔋', name:'Power Bank ≤100Wh', category:'Elektronik' },
+    { id:'s7',  emoji:'💾', name:'Hard Drive Eksternal', category:'Elektronik' },
+    { id:'s8',  emoji:'🎮', name:'Game Console', category:'Elektronik' },
+    { id:'s9',  emoji:'📻', name:'Radio Portable', category:'Elektronik' },
+    { id:'s10', emoji:'🖥️', name:'Monitor Kecil', category:'Elektronik' },
+    { id:'s11', emoji:'⌨️', name:'Keyboard', category:'Elektronik' },
+    { id:'s12', emoji:'🖱️', name:'Mouse', category:'Elektronik' },
+    { id:'s13', emoji:'🎵', name:'MP3 Player', category:'Elektronik' },
+    { id:'s14', emoji:'📡', name:'Antena Kecil', category:'Elektronik' },
+    { id:'s15', emoji:'🔌', name:'Adaptor Charger', category:'Elektronik' },
+
+    // Pakaian & aksesori
+    { id:'s16', emoji:'👔', name:'Kemeja', category:'Pakaian' },
+    { id:'s17', emoji:'👗', name:'Gaun', category:'Pakaian' },
+    { id:'s18', emoji:'👟', name:'Sepatu', category:'Pakaian' },
+    { id:'s19', emoji:'🧣', name:'Syal', category:'Pakaian' },
+    { id:'s20', emoji:'🧤', name:'Sarung Tangan Kain', category:'Pakaian' },
+    { id:'s21', emoji:'🎩', name:'Topi Formal', category:'Pakaian' },
+    { id:'s22', emoji:'👒', name:'Topi Pantai', category:'Pakaian' },
+    { id:'s23', emoji:'👜', name:'Tas Kecil', category:'Aksesori' },
+    { id:'s24', emoji:'🕶️', name:'Kacamata Hitam', category:'Aksesori' },
+    { id:'s25', emoji:'💍', name:'Cincin', category:'Aksesori' },
+    { id:'s26', emoji:'📿', name:'Kalung', category:'Aksesori' },
+    { id:'s27', emoji:'🥿', name:'Sandal', category:'Pakaian' },
+    { id:'s28', emoji:'🧢', name:'Topi Kasual', category:'Pakaian' },
+    { id:'s29', emoji:'🧥', name:'Jaket', category:'Pakaian' },
+    { id:'s30', emoji:'👙', name:'Pakaian Renang', category:'Pakaian' },
+
+    // Makanan & minuman (sesuai aturan)
+    { id:'s31', emoji:'🍎', name:'Apel', category:'Buah' },
+    { id:'s32', emoji:'🍌', name:'Pisang', category:'Buah' },
+    { id:'s33', emoji:'🍞', name:'Roti', category:'Makanan' },
+    { id:'s34', emoji:'🍫', name:'Coklat', category:'Makanan' },
+    { id:'s35', emoji:'🍪', name:'Kue Kering', category:'Makanan' },
+    { id:'s36', emoji:'🥜', name:'Kacang', category:'Makanan' },
+    { id:'s37', emoji:'🍬', name:'Permen', category:'Makanan' },
+    { id:'s38', emoji:'☕', name:'Kopi Bubuk', category:'Makanan' },
+    { id:'s39', emoji:'🫖', name:'Teh Celup', category:'Makanan' },
+    { id:'s40', emoji:'🍯', name:'Madu (≤100ml)', category:'Makanan' },
+
+    // Kebutuhan pribadi / toiletri
+    { id:'s41', emoji:'🪥', name:'Sikat Gigi', category:'Toiletri' },
+    { id:'s42', emoji:'🧴', name:'Sampo (≤100ml)', category:'Toiletri' },
+    { id:'s43', emoji:'🧼', name:'Sabun Bar', category:'Toiletri' },
+    { id:'s44', emoji:'💄', name:'Lipstik', category:'Toiletri' },
+    { id:'s45', emoji:'🪞', name:'Cermin Kecil', category:'Aksesori' },
+    { id:'s46', emoji:'💊', name:'Obat Resep Dokter', category:'Medis' },
+    { id:'s47', emoji:'🩹', name:'Plester/Perban', category:'Medis' },
+    { id:'s48', emoji:'🌡️', name:'Termometer', category:'Medis' },
+    { id:'s49', emoji:'💉', name:'Insulin (berlabel)', category:'Medis' },
+    { id:'s50', emoji:'🧻', name:'Tisu', category:'Toiletri' },
+    { id:'s51', emoji:'🪮', name:'Sisir', category:'Toiletri' },
+    { id:'s52', emoji:'✂️', name:'Gunting Kecil (≤6cm)', category:'Toiletri' },
+    { id:'s53', emoji:'🪒', name:'Pisau Cukur Safety', category:'Toiletri' },
+    { id:'s54', emoji:'🧽', name:'Kapas', category:'Toiletri' },
+    { id:'s55', emoji:'🫙', name:'Losion (≤100ml)', category:'Toiletri' },
+
+    // Dokumen & alat tulis
+    { id:'s56', emoji:'📕', name:'Buku', category:'Dokumen' },
+    { id:'s57', emoji:'📋', name:'Majalah', category:'Dokumen' },
+    { id:'s58', emoji:'✏️', name:'Pensil', category:'Alat Tulis' },
+    { id:'s59', emoji:'🖊️', name:'Pena', category:'Alat Tulis' },
+    { id:'s60', emoji:'📔', name:'Buku Catatan', category:'Dokumen' },
+    { id:'s61', emoji:'🗂️', name:'Map Dokumen', category:'Dokumen' },
+    { id:'s62', emoji:'📎', name:'Paper Clip', category:'Alat Tulis' },
+    { id:'s63', emoji:'📏', name:'Penggaris Plastik', category:'Alat Tulis' },
+    { id:'s64', emoji:'🗒️', name:'Buku Agenda', category:'Dokumen' },
+    { id:'s65', emoji:'🖍️', name:'Spidol', category:'Alat Tulis' },
+
+    // Barang lainnya
+    { id:'s66', emoji:'🪆', name:'Souvenir / Mainan Plastik', category:'Oleh-oleh' },
+    { id:'s67', emoji:'🧸', name:'Boneka', category:'Mainan' },
+    { id:'s68', emoji:'🎁', name:'Bingkisan (terbungkus)', category:'Oleh-oleh' },
+    { id:'s69', emoji:'🌂', name:'Payung Lipat', category:'Aksesori' },
+    { id:'s70', emoji:'🔦', name:'Senter Kecil', category:'Peralatan' },
+    { id:'s71', emoji:'🔑', name:'Kunci Rumah', category:'Aksesori' },
+    { id:'s72', emoji:'💼', name:'Dompet', category:'Aksesori' },
+    { id:'s73', emoji:'🪙', name:'Koin', category:'Aksesori' },
+    { id:'s74', emoji:'🗺️', name:'Peta Lipat', category:'Dokumen' },
+    { id:'s75', emoji:'🧩', name:'Puzzle Kecil', category:'Mainan' },
+    { id:'s76', emoji:'🎲', name:'Dadu', category:'Mainan' },
+    { id:'s77', emoji:'🃏', name:'Kartu Remi', category:'Mainan' },
+    { id:'s78', emoji:'📦', name:'Kotak Kecil Kosong', category:'Lainnya' },
+    { id:'s79', emoji:'🧵', name:'Benang', category:'Kerajinan' },
+    { id:'s80', emoji:'🎨', name:'Cat Air (tube kecil)', category:'Kerajinan' },
+    { id:'s81', emoji:'🎭', name:'Masker Wajah Kain', category:'Pakaian' },
+    { id:'s82', emoji:'🍼', name:'Susu Bayi', category:'Bayi' },
+    { id:'s83', emoji:'👶', name:'Popok Bayi', category:'Bayi' },
+    { id:'s84', emoji:'🧳', name:'Koper Kecil', category:'Tas' },
+    { id:'s85', emoji:'🎒', name:'Ransel', category:'Tas' },
+    { id:'s86', emoji:'🎵', name:'Gitar Kecil/Ukulele', category:'Musik' },
+    { id:'s87', emoji:'🎷', name:'Seruling', category:'Musik' },
+    { id:'s88', emoji:'🎻', name:'Biola Kecil', category:'Musik' },
+    { id:'s89', emoji:'🧶', name:'Bola Wool', category:'Kerajinan' },
+    { id:'s90', emoji:'🪴', name:'Tanaman Kecil Tanpa Tanah', category:'Lainnya' },
+    { id:'s91', emoji:'🎍', name:'Bambu Hias', category:'Lainnya' },
+    { id:'s92', emoji:'🏐', name:'Bola Karet Kecil', category:'Olahraga' },
+    { id:'s93', emoji:'🎽', name:'Jersey Olahraga', category:'Pakaian' },
+    { id:'s94', emoji:'🧘', name:'Matras Yoga Gulung', category:'Olahraga' },
+    { id:'s95', emoji:'🩺', name:'Stetoskop', category:'Medis' },
+    { id:'s96', emoji:'🔬', name:'Kaca Pembesar Kecil', category:'Ilmiah' },
+    { id:'s97', emoji:'🎓', name:'Toga / Pakaian Wisuda', category:'Pakaian' },
+    { id:'s98', emoji:'🪑', name:'Bantal Travel', category:'Aksesori' },
+    { id:'s99', emoji:'🌻', name:'Bunga Kering', category:'Souvenir' },
+    { id:'s100',emoji:'🕯️', name:'Lilin Dekorasi (tidak dinyalakan)', category:'Dekorasi' },
+    { id:'s101',emoji:'📸', name:'Foto Cetak', category:'Dokumen' },
+    { id:'s102',emoji:'🎑', name:'Origami', category:'Kerajinan' },
+    { id:'s103',emoji:'🪬', name:'Gelang Tangan', category:'Aksesori' },
+    { id:'s104',emoji:'🧊', name:'Ice Pack (gel, tidak bocor)', category:'Medis' },
+    { id:'s105',emoji:'🎀', name:'Pita / Ribbon', category:'Aksesori' },
+  ],
+};
+
+// ─── Flatten arrays for quick access ───
+const ALL_PROHIBITED = ITEMS.prohibited;
+const ALL_SAFE = ITEMS.safe;
+
+// ═══════════════════════════════════════════════════════
+// LEVEL CONFIG
+// ═══════════════════════════════════════════════════════
+const LEVEL_CONFIG = {
+  easy:   { time: 30, rounds: 5,  prohibPerRound: [1,1], safePerRound: [3,5],  sizeMin:60, sizeMax:85,  scoreHit:100, scoreFalse:-20, scoreMiss:-50 },
+  medium: { time: 25, rounds: 8,  prohibPerRound: [1,2], safePerRound: [4,7],  sizeMin:48, sizeMax:72,  scoreHit:150, scoreFalse:-40, scoreMiss:-80 },
+  hard:   { time: 18, rounds: 10, prohibPerRound: [2,3], safePerRound: [5,9],  sizeMin:38, sizeMax:60,  scoreHit:200, scoreFalse:-60, scoreMiss:-100 },
+};
+
+// ═══════════════════════════════════════════════════════
+// GAME STATE
+// ═══════════════════════════════════════════════════════
+let state = {
+  level: 'easy',
+  config: null,
+  score: 0,
+  round: 0,
+  roundItems: [],       // items on current bag
+  prohibitedLeft: [],   // prohibited items not yet clicked
+  clickedProhibited: [],
+  falseAlarms: 0,
+  totalProhibited: 0,
+  totalDetected: 0,
+  totalMissed: 0,
+  totalFalse: 0,
+  timer: null,
+  timeLeft: 30,
+  maxTime: 30,
+  roundHistory: [],
+  answered: false,
+};
+
+// ═══════════════════════════════════════════════════════
+// AUDIO (Web Audio API tones)
+// ═══════════════════════════════════════════════════════
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+
+function playTone(freq, type, dur, vol=0.3, freqEnd=null) {
+  try {
+    const ctx = getAudio();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, ctx.currentTime);
+    if (freqEnd) osc.frequency.linearRampToValueAtTime(freqEnd, ctx.currentTime + dur);
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
+    osc.start(ctx.currentTime);
+    osc.stop(ctx.currentTime + dur);
+  } catch(e){}
+}
+
+function sfxCorrect() {
+  playTone(880, 'square', 0.08, 0.25);
+  setTimeout(()=>playTone(1320,'square',0.12,0.2),80);
+  setTimeout(()=>playTone(1760,'square',0.18,0.18),180);
+}
+function sfxWrong() {
+  playTone(220, 'sawtooth', 0.15, 0.3);
+  setTimeout(()=>playTone(180,'sawtooth',0.18,0.25),120);
+}
+function sfxTimeout() {
+  playTone(440,'sawtooth',0.08,0.2);
+  setTimeout(()=>playTone(350,'sawtooth',0.1,0.2),90);
+  setTimeout(()=>playTone(280,'sawtooth',0.15,0.25),180);
+}
+function sfxComplete() {
+  [523,659,784,1047].forEach((f,i)=>setTimeout(()=>playTone(f,'triangle',0.2,0.3),i*100));
+}
+function sfxTick() { playTone(1200,'sine',0.04,0.06); }
+
+// ═══════════════════════════════════════════════════════
+// UTILITY
+// ═══════════════════════════════════════════════════════
+function rand(a,b){ return Math.floor(Math.random()*(b-a+1))+a; }
+function shuffle(arr){ return [...arr].sort(()=>Math.random()-0.5); }
+function pick(arr,n){ return shuffle(arr).slice(0,n); }
+
+// ═══════════════════════════════════════════════════════
+// SPLASH DEMO ANIMATION
+// ═══════════════════════════════════════════════════════
+(function initDemo() {
+  const box = document.getElementById('demoBox');
+  const items = ['🔫','💊','✂️','🔪','💻','📱','💣','🧴','📕','⚔️'];
+  items.forEach((em, i) => {
+    const el = document.createElement('div');
+    el.className = 'demo-item';
+    el.textContent = em;
+    el.style.cssText = `
+      position:absolute;
+      font-size:${rand(18,28)}px;
+      left:${10+i*9}%;
+      top:${rand(20,55)}%;
+      filter: saturate(0.3) brightness(0.8) hue-rotate(180deg);
+    `;
+    box.appendChild(el);
+  });
+})();
+
+// ═══════════════════════════════════════════════════════
+// SCREEN NAVIGATION
+// ═══════════════════════════════════════════════════════
+function showScreen(id) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(id).classList.add('active');
+}
+function goSplash() { clearTimer(); showScreen('screen-splash'); }
+
+// ═══════════════════════════════════════════════════════
+// START GAME
+// ═══════════════════════════════════════════════════════
+function startGame(level) {
+  state.level = level;
+  state.config = LEVEL_CONFIG[level];
+  state.score = 0;
+  state.round = 0;
+  state.totalProhibited = 0;
+  state.totalDetected = 0;
+  state.totalMissed = 0;
+  state.totalFalse = 0;
+  state.roundHistory = [];
+
+  const badges = { easy: '■ EASY MODE', medium: '◆ MEDIUM MODE', hard: '▲ HARD MODE' };
+  document.getElementById('levelBadge').textContent = badges[level];
+
+  // Build progress dots
+  const dotsEl = document.getElementById('progressDots');
+  dotsEl.innerHTML = '';
+  for(let i=0;i<state.config.rounds;i++){
+    const d = document.createElement('div');
+    d.className = 'dot';
+    d.id = `dot-${i}`;
+    dotsEl.appendChild(d);
+  }
+
+  showScreen('screen-game');
+  nextRound();
+}
+
+// ═══════════════════════════════════════════════════════
+// ROUND LOGIC
+// ═══════════════════════════════════════════════════════
+function nextRound() {
+  if (state.round >= state.config.rounds) { endGame(); return; }
+
+  state.answered = false;
+
+  // Update dot
+  if (state.round > 0) {
+    const prevDot = document.getElementById(`dot-${state.round-1}`);
+    if(prevDot) prevDot.className = 'dot done-safe';
+  }
+  const curDot = document.getElementById(`dot-${state.round}`);
+  if(curDot) curDot.className = 'dot current';
+
+  // Pick items
+  const cfg = state.config;
+  const nProhib = rand(cfg.prohibPerRound[0], cfg.prohibPerRound[1]);
+  const nSafe   = rand(cfg.safePerRound[0],   cfg.safePerRound[1]);
+
+  const prohibItems = pick(ALL_PROHIBITED, nProhib);
+  const safeItems   = pick(ALL_SAFE,       nSafe);
+  const allItems    = shuffle([...prohibItems, ...safeItems]);
+
+  state.roundItems = allItems;
+  state.prohibitedLeft = prohibItems.map(i=>i.id);
+  state.clickedProhibited = [];
+  state.totalProhibited += prohibItems.length;
+
+  // Update UI
+  document.getElementById('scoreDisplay').textContent = state.score;
+  document.getElementById('qCounter').textContent = `SOAL ${state.round+1} / ${state.config.rounds}`;
+
+  // Render bag
+  renderBag(allItems);
+  document.getElementById('itemLog').innerHTML = '';
+
+  // Start timer
+  startTimer();
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER BAG ITEMS
+// ═══════════════════════════════════════════════════════
+function renderBag(items) {
+  const vp = document.getElementById('xrayViewport');
+  // Remove old items
+  vp.querySelectorAll('.xray-item, .flag-marker').forEach(el=>el.remove());
+
+  const vpW = vp.offsetWidth || 320;
+  const vpH = vp.offsetHeight || 280;
+  const cfg = state.config;
+
+  const positions = generatePositions(items.length, vpW, vpH, cfg.sizeMin);
+
+  items.forEach((item, idx) => {
+    const size = rand(cfg.sizeMin, cfg.sizeMax);
+    const el = document.createElement('div');
+    el.className = 'xray-item';
+    el.dataset.id = item.id;
+    el.dataset.prohibited = ALL_PROHIBITED.find(p=>p.id===item.id) ? '1' : '0';
+    el.style.width  = size + 'px';
+    el.style.height = size + 'px';
+    el.style.fontSize = Math.round(size * 0.55) + 'px';
+    el.style.left = positions[idx].x + 'px';
+    el.style.top  = positions[idx].y + 'px';
+    el.style.lineHeight = size + 'px';
+    el.textContent = item.emoji;
+
+    // Add slight rotation for realism
+    el.style.transform = `rotate(${rand(-25,25)}deg)`;
+
+    // Hard mode: some items get extra blur/dim
+    if (state.level === 'hard') {
+      const extraDim = Math.random() > 0.5;
+      if (extraDim) {
+        el.style.opacity = (0.55 + Math.random()*0.3).toFixed(2);
+      }
+    }
+
+    el.addEventListener('click', ()=>onItemClick(el, item));
+    vp.appendChild(el);
+  });
+}
+
+function generatePositions(n, W, H, minSize) {
+  const margin = 30; // account for bag border
+  const positions = [];
+  const maxAttempts = 200;
+  const padded = minSize + 8;
+
+  for (let i = 0; i < n; i++) {
+    let pos, attempts = 0, ok = false;
+    while (!ok && attempts < maxAttempts) {
+      pos = {
+        x: rand(margin, W - margin - padded),
+        y: rand(margin, H - margin - padded),
+      };
+      ok = positions.every(p => {
+        const dx = p.x - pos.x, dy = p.y - pos.y;
+        return Math.sqrt(dx*dx+dy*dy) >= padded * 0.7;
+      });
+      attempts++;
+    }
+    positions.push(pos || { x: rand(margin, W-margin-padded), y: rand(margin, H-margin-padded) });
+  }
+  return positions;
+}
+
+// ═══════════════════════════════════════════════════════
+// ITEM CLICK
+// ═══════════════════════════════════════════════════════
+function onItemClick(el, item) {
+  if (el.classList.contains('clicked-correct') || el.classList.contains('clicked-wrong')) return;
+
+  const isProhibited = el.dataset.prohibited === '1';
+
+  if (isProhibited) {
+    // Correct!
+    sfxCorrect();
+    el.classList.add('clicked-correct');
+    state.score += state.config.scoreHit;
+    state.totalDetected++;
+
+    const idx = state.prohibitedLeft.indexOf(item.id);
+    if (idx > -1) state.prohibitedLeft.splice(idx,1);
+    state.clickedProhibited.push(item.id);
+
+    addMarker(el, 'correct');
+    addLogChip(item, 'found');
+    showToast(`⚠ DETECTED!\n+${state.config.scoreHit}`, 'correct-toast');
+    document.getElementById('scoreDisplay').textContent = state.score;
+
+    // Update dot color (danger = found prohibited)
+    const curDot = document.getElementById(`dot-${state.round}`);
+    if(curDot) curDot.className = 'dot done-correct';
+
+    // Check if all prohibited clicked
+    if (state.prohibitedLeft.length === 0) {
+      clearTimer();
+      setTimeout(()=>advanceRound('all_found'), 600);
+    }
+
+  } else {
+    // False alarm
+    sfxWrong();
+    el.classList.add('clicked-wrong');
+    state.score = Math.max(0, state.score + state.config.scoreFalse);
+    state.totalFalse++;
+
+    addMarker(el, 'wrong');
+    addLogChip(item, 'false-alarm');
+    showToast(`✓ AMAN\n${state.config.scoreFalse}`, 'wrong-toast');
+    document.getElementById('scoreDisplay').textContent = state.score;
+
+    // Brief shake + recover
+    setTimeout(()=>{ el.classList.remove('clicked-wrong'); }, 500);
+  }
+}
+
+function addMarker(el, type) {
+  const vp = document.getElementById('xrayViewport');
+  const rect = el.getBoundingClientRect();
+  const vpRect = vp.getBoundingClientRect();
+  const m = document.createElement('div');
+  m.className = `flag-marker ${type}`;
+  m.textContent = type === 'correct' ? '!' : '✓';
+  m.style.left = (rect.left - vpRect.left + rect.width/2 - 11) + 'px';
+  m.style.top  = (rect.top - vpRect.top - 14) + 'px';
+  vp.appendChild(m);
+}
+
+function addLogChip(item, type) {
+  const log = document.getElementById('itemLog');
+  const chip = document.createElement('div');
+  chip.className = `log-chip ${type}`;
+  chip.textContent = `${item.emoji} ${item.name}`;
+  log.appendChild(chip);
+  log.scrollTop = log.scrollHeight;
+}
+
+// ═══════════════════════════════════════════════════════
+// TOAST
+// ═══════════════════════════════════════════════════════
+let toastTimer = null;
+function showToast(msg, cls) {
+  const t = document.getElementById('feedbackToast');
+  t.className = `feedback-toast ${cls} show`;
+  t.innerHTML = msg.replace('\n','<br>');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>{ t.classList.remove('show'); }, 900);
+}
+
+// ═══════════════════════════════════════════════════════
+// TIMER
+// ═══════════════════════════════════════════════════════
+function startTimer() {
+  clearTimer();
+  state.timeLeft = state.config.time;
+  state.maxTime  = state.config.time;
+  updateTimerUI();
+  state.timer = setInterval(()=>{
+    state.timeLeft--;
+    updateTimerUI();
+    if (state.timeLeft <= 5 && state.timeLeft > 0) sfxTick();
+    if (state.timeLeft <= 0) { clearTimer(); onTimeout(); }
+  }, 1000);
+}
+
+function clearTimer() { if(state.timer){ clearInterval(state.timer); state.timer=null; } }
+
+function updateTimerUI() {
+  const d = document.getElementById('timerDigit');
+  const bar = document.getElementById('timerBar');
+  const pct = state.timeLeft / state.maxTime * 100;
+
+  d.textContent = state.timeLeft;
+  d.className = 'timer-digit' + (state.timeLeft<=5?' danger':state.timeLeft<=10?' warn':'');
+
+  bar.style.width = pct + '%';
+  if (state.timeLeft<=5) { bar.style.background='var(--danger)'; bar.style.boxShadow='0 0 6px var(--danger)'; }
+  else if (state.timeLeft<=10) { bar.style.background='var(--amber)'; bar.style.boxShadow='0 0 6px var(--amber)'; }
+  else { bar.style.background='var(--phosphor)'; bar.style.boxShadow='0 0 6px var(--phosphor)'; }
+}
+
+function onTimeout() {
+  sfxTimeout();
+  // Mark missed prohibited items
+  const missed = state.prohibitedLeft.length;
+  state.totalMissed += missed;
+  state.score = Math.max(0, state.score + missed * state.config.scoreMiss);
+  document.getElementById('scoreDisplay').textContent = state.score;
+
+  if (missed > 0) {
+    highlightMissed();
+    showToast(`⏱ TIMEOUT!\n-${missed * Math.abs(state.config.scoreMiss)}`, 'miss-toast');
+    setTimeout(()=>advanceRound('timeout'), 1200);
+  } else {
+    advanceRound('all_found');
+  }
+}
+
+function highlightMissed() {
+  // Reveal missed prohibited items with orange highlight
+  const vp = document.getElementById('xrayViewport');
+  state.prohibitedLeft.forEach(id => {
+    const el = vp.querySelector(`[data-id="${id}"]`);
+    if (el) {
+      el.style.filter = 'none';
+      el.style.animation = 'itemShake 0.5s ease-out';
+      const item = ALL_PROHIBITED.find(p=>p.id===id);
+      if(item) addLogChip(item,'missed');
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════════
+// ADVANCE ROUND
+// ═══════════════════════════════════════════════════════
+function advanceRound(reason) {
+  // Save round history
+  const roundProhib = state.roundItems.filter(i=>i.id.startsWith('p'));
+  state.roundHistory.push({
+    round: state.round+1,
+    items: state.roundItems,
+    detected: state.clickedProhibited,
+    missed: state.prohibitedLeft,
+    reason,
+  });
+
+  state.round++;
+  if (state.round >= state.config.rounds) {
+    endGame();
+  } else {
+    setTimeout(()=>nextRound(), 400);
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// ALERT
+// ═══════════════════════════════════════════════════════
+function hideAlert() { document.getElementById('alertOverlay').classList.add('hidden'); }
+
+// ═══════════════════════════════════════════════════════
+// END GAME & RESULTS
+// ═══════════════════════════════════════════════════════
+function endGame() {
+  clearTimer();
+  sfxComplete();
+
+  const detected = state.totalDetected;
+  const missed   = state.totalMissed;
+  const falseA   = state.totalFalse;
+  const total    = state.totalProhibited;
+  const accuracy = total > 0 ? Math.round(detected/total*100) : 100;
+
+  // Grade
+  let grade, label, color;
+  if (accuracy >= 90 && falseA <= 1) { grade='A'; label='LULUS — EXCELLENT'; color='var(--safe)'; }
+  else if (accuracy >= 75)            { grade='B'; label='LULUS — GOOD';      color='var(--phosphor)'; }
+  else if (accuracy >= 60)            { grade='C'; label='CUKUP — PERLU LATIHAN'; color='var(--amber)'; }
+  else                                { grade='D'; label='TIDAK LULUS';        color='var(--danger)'; }
+
+  document.getElementById('resultGrade').textContent = grade;
+  document.getElementById('resultGrade').style.color = color;
+  document.getElementById('resultGrade').style.textShadow = `0 0 30px ${color}`;
+  document.getElementById('resultLabel').textContent = label;
+  document.getElementById('resultLabel').style.color = color;
+  document.getElementById('resultScore').textContent = state.score;
+
+  document.getElementById('statDetected').textContent = detected;
+  document.getElementById('statMissed').textContent   = missed;
+  document.getElementById('statFalse').textContent    = falseA;
+  document.getElementById('statAccuracy').textContent = accuracy + '%';
+
+  // Recap rows
+  const recapEl = document.getElementById('recapRows');
+  recapEl.innerHTML = '';
+  state.roundHistory.forEach(rh => {
+    rh.items.forEach(item => {
+      const isProhib = ALL_PROHIBITED.find(p=>p.id===item.id);
+      const wasDetected = rh.detected.includes(item.id);
+      const wasMissed   = rh.missed.includes(item.id);
+
+      let rClass, rText;
+      if (isProhib && wasDetected) { rClass='r-found'; rText='TERDETEKSI ✓'; }
+      else if (isProhib && wasMissed) { rClass='r-miss'; rText='TERLEWAT ✗'; }
+      else if (!isProhib) { rClass='r-safe'; rText='AMAN'; }
+      else { rClass='r-false'; rText='—'; }
+
+      const row = document.createElement('div');
+      row.className = 'recap-row';
+      row.innerHTML = `
+        <span class="recap-emoji">${item.emoji}</span>
+        <span class="recap-name">${item.name}<br><span style="font-size:9px;color:var(--text-dim);letter-spacing:1px">${isProhib?'⚠ PROHIBITED':'✓ '+item.category}</span></span>
+        <span class="recap-result ${rClass}">${rText}</span>
+      `;
+      recapEl.appendChild(row);
+    });
+  });
+
+  showScreen('screen-result');
+}
+</script>
+
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('sw.js')
+      .then(reg => console.log('SW registered:', reg.scope))
+      .catch(err => console.warn('SW error:', err));
+  });
+}
+</script>
+</body>
+</html>
